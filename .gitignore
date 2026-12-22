@@ -1,0 +1,20 @@
+# Нууц тохиргоо: API түлхүүр, токен (хэзээ ч GitHub-д бүү оруул)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python-ы түр файлууд
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Систем, редакторын түр файлууд
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.log
+*.tmp
