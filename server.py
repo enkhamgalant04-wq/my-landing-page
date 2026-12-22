@@ -13,9 +13,13 @@ import os
 import socketserver
 import ssl
 import urllib.error
+import urllib.parse
 import urllib.request
 
-PORT = 3000
+# Deploy хийх платформ (Render, Railway, Heroku г.м.) PORT-ыг өөрөө өгдөг.
+# Тэр үед бүх сүлжээнээс хүлээн авна (""), өөрийн компьютер дээр зөвхөн localhost.
+PORT = int(os.environ.get("PORT", 3000))
+HOST = os.environ.get("HOST") or ("" if "PORT" in os.environ else "127.0.0.1")
 FOLDER = os.path.dirname(os.path.abspath(__file__))
 NO_INFO = "Энэ талаар мэдээлэл алга"
 MAX_QUESTION = 500  # нэг асуултын дээд урт (тэмдэгт)
@@ -102,6 +106,22 @@ SYSTEM_PROMPT = f"""Чи "Наран Кофе"-гийн вэб хуудасны 
 PUBLIC_FILES = {"/": "index.html", "/index.html": "index.html"}
 
 
+ALLOWED_HOSTS = {"api.openai.com", "api.chimege.com"}
+
+
+def https_open(req):
+    """Зөвхөн зөвшөөрсөн HTTPS хаяг руу хүсэлт илгээнэ.
+
+    urlopen нь file:// гэх мэт хаягийг ч нээж чаддаг тул (bandit B310)
+    хаягийг урьдчилан шалгана. Хаягууд кодонд тогтмол бичигдсэн,
+    хэрэглэгчээс ирдэггүй.
+    """
+    parsed = urllib.parse.urlparse(req.full_url)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
+        raise ValueError(f"Зөвшөөрөөгүй хаяг: {req.full_url}")
+    return urllib.request.urlopen(req, timeout=30, context=SSL_CONTEXT)  # nosec B310 - хаягийг дээр шалгасан
+
+
 def ask_openai(question, history):
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     for m in history[-MAX_HISTORY:]:
@@ -114,7 +134,7 @@ def ask_openai(question, history):
         data=json.dumps({"model": MODEL, "messages": messages, "temperature": 0}).encode(),
         headers={"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=30, context=SSL_CONTEXT) as resp:
+    with https_open(req) as resp:
         data = json.load(resp)
     return data["choices"][0]["message"]["content"].strip()
 
@@ -130,7 +150,7 @@ def transcribe_chimege(wav_bytes):
             "Punctuate": "true",
         },
     )
-    with urllib.request.urlopen(req, timeout=30, context=SSL_CONTEXT) as resp:
+    with https_open(req) as resp:
         return resp.read().decode("utf-8").strip()
 
 
@@ -235,7 +255,7 @@ class Server(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 if __name__ == "__main__":
-    with Server(("127.0.0.1", PORT), Handler) as httpd:
+    with Server((HOST, PORT), Handler) as httpd:
         print(f"Сервер ажиллаж байна: http://localhost:{PORT}")
         print("OPENAI_API_KEY:", "олдлоо ✅" if API_KEY else "олдсонгүй ❌ (.env файлд нэмнэ үү)")
         print("CHIMEGE_TOKEN: ", "олдлоо ✅" if CHIMEGE_TOKEN else "олдсонгүй ❌ (.env файлд нэмнэ үү)")

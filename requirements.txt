@@ -1,0 +1,3 @@
+# server.py нь Python-ы стандарт сангаар ажилладаг (flask, requests хэрэггүй).
+# pypdf: мэдлэгийн санг PDF-ээс шууд уншина. Байхгүй бол medlegiin-san.txt-ийг уншина.
+pypdf>=4.0
